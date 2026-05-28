@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block title %}{{ tender.title }}{% endblock %}
+{% block content %}
+<div class="fade-in-up">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <a href="{{ url_for('tenders.index') }}" class="back-link">
+        <i class="bi bi-arrow-left"></i> 返回列表
+      </a>
+    </div>
+    {% if tender.winner_announced %}
+      <span class="status-badge winner"><i class="bi bi-trophy-fill"></i> 已公布中标</span>
+    {% elif tender.is_opened %}
+      <span class="status-badge opened"><i class="bi bi-folder-open"></i> 已开标</span>
+    {% elif tender.is_lapsed() %}
+      <span class="status-badge lapsed"><i class="bi bi-x-circle"></i> 流标</span>
+    {% else %}
+      <span class="status-badge unopened"><i class="bi bi-clock"></i> 未开标</span>
+    {% endif %}
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <!-- Main detail section -->
+      <div class="detail-section">
+        <div class="section-header">
+          <span><i class="bi bi-file-earmark-text text-primary"></i> {{ tender.title }}</span>
+          <span class="badge bg-primary rounded-pill">{% if current_user.is_authenticated and current_user.role in ('supervisor', 'buyer') %}投标 {{ tender.bid_count }} 家{% else %}招标详情{% endif %}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-item"><i class="bi bi-person"></i> {{ tender.creator.display_name if tender.creator else '未知' }}</span>
+          {% if tender.project %}
+            <span class="meta-item"><i class="bi bi-folder text-warning"></i> {{ tender.project.name }}</span>
+          {% endif %}
+          <span class="meta-item"><i class="bi bi-calendar"></i> 发布：{{ tender.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+          <span class="meta-item"><i class="bi bi-chat-dots"></i> 答疑截止：{{ tender.qa_end_time.strftime('%Y-%m-%d %H:%M') }}</span>
+          <span class="meta-item"><i class="bi bi-clock"></i> 开标：{{ tender.open_time.strftime('%Y-%m-%d %H:%M') }}</span>
+        </div>
+        <div class="section-body">
+          <div class="tender-content">{{ tender.content }}</div>
+        </div>
+      </div>
+
+      <!-- Attachments -->
+      <div class="detail-section">
+        <div class="section-header">
+          <i class="bi bi-paperclip text-primary"></i> 招标附件
+        </div>
+        <div class="section-body">
+          <ul class="file-list">
+            {% for att in tender.attachments %}
+              <li>
+                <span class="file-name"><i class="bi bi-file-earmark text-primary"></i> {{ att.original_name }}</span>
+                <a href="{{ url_for('tenders.download_tender_attachment', file_id=att.id) }}" class="btn btn-sm btn-outline-primary" target="_blank">
+                  <i class="bi bi-download"></i> 下载
+                </a>
+              </li>
+            {% else %}
+              <li class="text-muted"><i class="bi bi-inbox"></i> 暂无附件</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <!-- Winner banner -->
+      {% if tender.winner_announced and tender.winner %}
+        <div class="winner-banner mb-3">
+          <div class="trophy-icon"><i class="bi bi-trophy-fill"></i></div>
+          <h4>{{ tender.winner.bidder_company_name }}</h4>
+          <p class="mb-0 small opacity-75"><i class="bi bi-check-circle"></i> 已确定中标单位</p>
+        </div>
+      {% endif %}
+
+      <!-- Invited Bidders -->
+      {% if current_user.is_authenticated and current_user.role in ('supervisor', 'buyer') %}
+        <div class="action-card mb-3">
+          <div class="action-header" style="background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;">
+            <i class="bi bi-building"></i> 可投标单位
+          </div>
+          <div class="action-body">
+            {% if allowed_list %}
+              <div style="max-height:200px;overflow-y:auto;">
+                {% for ab in allowed_list %}
+                  <div class="d-flex align-items-center gap-2 mb-1 py-1 px-2 rounded" style="background:var(--gray-50);">
+                    <i class="bi bi-check-circle text-success small"></i>
+                    <span class="small">{{ ab.bidder.bidder_company_name if ab.bidder else '未知' }}</span>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="text-center py-2">
+                <i class="bi bi-globe" style="font-size:1.5rem;color:var(--success);"></i>
+                <p class="text-success fw-semibold mb-0 small mt-1">公开招标</p>
+                <p class="text-muted small mb-0">所有审核通过的投标单位均可投标</p>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Supervisor / Buyer actions -->
+        <div class="action-card">
+          <div class="action-header" style="background:linear-gradient(135deg,var(--gold),var(--gold-dark));color:#fff;">
+            <i class="bi bi-gear"></i> 管理操作
+          </div>
+          <div class="action-body d-grid gap-2">
+            {% if tender.can_edit() %}
+              <a href="{{ url_for('tenders.tender_edit', tender_id=tender.id) }}" class="btn btn-outline-primary">
+                <i class="bi bi-pencil"></i> 修改招标
+              </a>
+              <form method="POST" action="{{ url_for('tenders.tender_delete', tender_id=tender.id) }}"
+                    onsubmit="return confirm('确定要删除此招标吗？此操作不可恢复。')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-outline-danger w-100">
+                  <i class="bi bi-trash"></i> 删除招标
+                </button>
+              </form>
+            {% else %}
+              <div class="alert alert-info py-2 mb-0 small d-flex align-items-center gap-2">
+                <i class="bi bi-info-circle"></i>
+                <span>{% if tender.is_lapsed() %}招标已流标，无法修改/删除{% elif tender.is_opened %}已开标，无法修改/删除{% else %}答疑时间已截止，无法修改/删除{% endif %}</span>
+              </div>
+              {% if current_user.role == 'supervisor' %}
+                <form method="POST" action="{{ url_for('tenders.tender_delete', tender_id=tender.id) }}"
+                      onsubmit="return confirm('⚠️ 强制删除将清空所有投标数据，此操作不可恢复！确定删除？')">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="btn btn-outline-danger w-100">
+                    <i class="bi bi-trash"></i> 强制删除
+                  </button>
+                </form>
+              {% endif %}
+            {% endif %}
+
+            {% if current_user.role == 'supervisor' %}
+              <a href="{{ url_for('tenders.tender_logs', tender_id=tender.id) }}" class="btn btn-outline-secondary">
+                <i class="bi bi-clock-history"></i> 修改记录
+              </a>
+            {% endif %}
+
+            {% if not tender.is_opened and not tender.winner_announced %}
+              {% if current_user.role == 'supervisor' %}
+                {% if now >= tender.open_time %}
+                  <form method="POST" action="{{ url_for('tenders.tender_open', tender_id=tender.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-success w-100 btn-lg">
+                      <i class="bi bi-unlock"></i> 立即开标
+                    </button>
+                  </form>
+                {% else %}
+                  <div class="alert alert-warning py-2 mb-0 small d-flex align-items-center gap-2">
+                    <i class="bi bi-clock"></i>
+                    <span>开标时间：{{ tender.open_time.strftime('%m-%d %H:%M') }}<br>到达时间后方可开标</span>
+                  </div>
+                {% endif %}
+              {% else %}
+                <div class="alert alert-secondary py-2 mb-0 small d-flex align-items-center gap-2">
+                  <i class="bi bi-info-circle"></i>
+                  <span>仅招采主管可执行开标</span>
+                </div>
+              {% endif %}
+            {% endif %}
+
+            {% if tender.is_opened %}
+              <a href="{{ url_for('tenders.view_bids', tender_id=tender.id) }}" class="btn btn-info text-white">
+                <i class="bi bi-list-ul"></i> 查看投标列表
+              </a>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Bidder actions -->
+      {% if current_user.is_authenticated and current_user.role == 'bidder' and not current_user.is_disabled %}
+        <div class="action-card">
+          <div class="action-header" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;">
+            <i class="bi bi-send"></i> 投标操作
+          </div>
+          <div class="action-body d-grid gap-2">
+            {% if tender.is_bidding_open %}
+              <a href="{{ url_for('bids.bid_form', tender_id=tender.id) }}" class="btn btn-success btn-lg">
+                <i class="bi bi-{{ 'pencil' if my_bid else 'plus-lg' }}"></i>
+                {% if my_bid %}补充投标{% else %}参与投标{% endif %}
+              </a>
+              {% if my_bid %}
+                <form method="POST" action="{{ url_for('bids.withdraw_bid', tender_id=tender.id) }}"
+                      onsubmit="return confirm('确定要撤回投标吗？撤回后可重新投标。')">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="btn btn-outline-danger w-100">
+                    <i class="bi bi-arrow-return-left"></i> 撤回投标
+                  </button>
+                </form>
+              {% endif %}
+            {% else %}
+              <div class="alert alert-secondary py-2 mb-0 small d-flex align-items-center gap-2">
+                <i class="bi bi-clock-history"></i>
+                <span>
+                {% if tender.is_opened %}
+                  已开标，无法投标
+                {% elif tender.winner_announced %}
+                  已公布中标，无法投标
+                {% elif tender.is_lapsed() %}
+                  已流标，无法投标
+                {% elif now < tender.qa_end_time %}
+                  答疑期间，{{ tender.qa_end_time.strftime('%m-%d %H:%M') }}后方可投标
+                {% else %}
+                  投标已截止，无法投标
+                {% endif %}
+                </span>
+              </div>
+            {% endif %}
+            {% if my_bid %}
+              <a href="{{ url_for('bids.my_bid', tender_id=tender.id) }}" class="btn btn-outline-success">
+                <i class="bi bi-eye"></i> 查看我的投标
+              </a>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Guest prompt -->
+      {% if not current_user.is_authenticated %}
+        <div class="action-card">
+          <div class="action-header" style="background:linear-gradient(135deg,var(--gray-500),var(--gray-600));color:#fff;">
+            <i class="bi bi-person"></i> 参与投标
+          </div>
+          <div class="action-body text-center">
+            <p class="text-muted small mb-3">登录后可查看投标信息或参与投标</p>
+            <a href="{{ url_for('auth.login') }}" class="btn btn-primary w-100 mb-2">
+              <i class="bi bi-box-arrow-in-right"></i> 登录
+            </a>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-outline-primary w-100">
+              <i class="bi bi-person-plus"></i> 注册投标单位
+            </a>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

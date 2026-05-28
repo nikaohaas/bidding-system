@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}投标单位注册{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<div class="row justify-content-center fade-in-up">
+  <div class="col-lg-7">
+    <div class="auth-card">
+      <div class="card-header text-center">
+        <div class="auth-icon-box">
+          <i class="bi bi-building"></i>
+        </div>
+        <h5 class="mb-1" style="color:var(--gray-800);font-weight:700;">投标单位注册</h5>
+        <p class="text-muted small mb-0">填写公司信息完成注册，审核通过后即可参与投标</p>
+      </div>
+      <div class="card-body">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' }} alert-dismissible fade show" role="alert">
+                <i class="bi bi-{{ 'exclamation-circle' if category == 'danger' else 'check-circle' if category == 'success' else 'exclamation-triangle' if category == 'warning' else 'info-circle' }}"></i>
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <form method="POST" onsubmit="return validateRegister()">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">用户名 <span class="text-danger">*</span></label>
+              <div class="input-icon-wrap">
+                <input type="text" name="username" class="form-control" placeholder="用于登录的用户名" required maxlength="80">
+                <i class="bi bi-person"></i>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">公司名称 <span class="text-danger">*</span></label>
+              <div class="input-icon-wrap">
+                <input type="text" name="company_name" class="form-control" placeholder="请输入公司全称" required>
+                <i class="bi bi-building"></i>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">统一社会信用代码 <span class="text-danger">*</span></label>
+              <div class="input-icon-wrap">
+                <input type="text" name="credit_code" class="form-control" placeholder="18位统一社会信用代码" required>
+                <i class="bi bi-qr-code"></i>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">联系人 <span class="text-danger">*</span></label>
+              <div class="input-icon-wrap">
+                <input type="text" name="contact_person" class="form-control" placeholder="姓名" required>
+                <i class="bi bi-person-badge"></i>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">联系电话 <span class="text-danger">*</span></label>
+              <div class="input-icon-wrap">
+                <input type="tel" name="phone" class="form-control" placeholder="手机号" required>
+                <i class="bi bi-telephone"></i>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">邮箱 <span class="text-danger">*</span></label>
+              <div class="input-icon-wrap">
+                <input type="email" name="email" class="form-control" placeholder="company@example.com" required>
+                <i class="bi bi-envelope"></i>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">登录密码 <span class="text-danger">*</span></label>
+              <div class="input-icon-wrap">
+                <input type="password" name="password" class="form-control" placeholder="至少6位" required minlength="6">
+                <i class="bi bi-lock"></i>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">确认密码 <span class="text-danger">*</span></label>
+              <div class="input-icon-wrap">
+                <input type="password" name="confirm_password" class="form-control" placeholder="再次输入密码" required minlength="6">
+                <i class="bi bi-lock-fill"></i>
+              </div>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary w-100 btn-lg mt-4">
+            <i class="bi bi-person-plus"></i> 提交注册
+          </button>
+        </form>
+
+        <div class="text-center mt-3">
+          <a href="{{ url_for('auth.login') }}" class="auth-footer-link">
+            <i class="bi bi-box-arrow-in-right"></i> 已有账号？去登录
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function validateRegister() {
+  var pwd = document.querySelector('input[name="password"]').value;
+  var confirm = document.querySelector('input[name="confirm_password"]').value;
+  if (pwd !== confirm) { alert('两次密码输入不一致'); return false; }
+  if (pwd.length < 6) { alert('密码长度不能少于6位'); return false; }
+  return true;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}招采员管理{% endblock %}
+{% block content %}
+<div class="page-header fade-in-up">
+  <h2><i class="bi bi-people text-primary"></i> 招采员管理</h2>
+  <p class="subtitle">创建和管理招采员账户</p>
+</div>
+
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <!-- Create form -->
+    <div class="card shadow-sm mb-4">
+      <div class="card-header" style="background:linear-gradient(135deg,var(--gold),var(--gold-dark));color:#fff;">
+        <i class="bi bi-person-plus"></i> 创建招采员
+      </div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('admin.admin_users_create') }}" class="row g-2 align-items-end">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="col-md-3">
+            <label class="form-label">用户名 <span class="text-danger">*</span></label>
+            <input type="text" name="username" class="form-control" placeholder="登录用户名" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">密码 <span class="text-danger">*</span></label>
+            <input type="password" name="password" class="form-control" placeholder="至少6位" required minlength="6">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">姓名</label>
+            <input type="text" name="name" class="form-control" placeholder="真实姓名">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">联系电话</label>
+            <input type="text" name="phone" class="form-control" placeholder="手机号码">
+          </div>
+          <div class="col-12 mt-2">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-person-plus"></i> 创建招采员
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- User list -->
+    <div class="card shadow-sm">
+      <div class="card-header">
+        <i class="bi bi-list text-primary"></i> 招采员列表
+        <span class="badge bg-secondary rounded-pill ms-2">{{ buyers|length }}</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive-custom">
+          <table class="table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>用户名</th>
+                <th>姓名</th>
+                <th>联系电话</th>
+                <th>创建时间</th>
+                <th>状态</th>
+                <th class="text-center" style="width:120px;">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for buyer in buyers %}
+                <tr>
+                  <td class="fw-semibold">{{ buyer.username }}</td>
+                  <td>{{ buyer.name or '-' }}</td>
+                  <td>{{ buyer.phone or '-' }}</td>
+                  <td>{{ buyer.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                  <td>
+                    {% if buyer.is_disabled %}
+                      <span class="badge bg-danger rounded-pill"><i class="bi bi-slash-circle"></i> 已禁用</span>
+                    {% else %}
+                      <span class="badge bg-success rounded-pill"><i class="bi bi-check-circle"></i> 正常</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-center">
+                    <form method="POST" action="{{ url_for('admin.admin_users_toggle', user_id=buyer.id) }}"
+                          onsubmit="return confirm('确认{{ '启用' if buyer.is_disabled else '禁用' }}招采员 "{{ buyer.username }}"？')">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <button type="submit" class="btn btn-sm btn-{{ 'success' if buyer.is_disabled else 'warning' }}">
+                        <i class="bi bi-{{ 'unlock' if buyer.is_disabled else 'lock' }}"></i>
+                        {{ '启用' if buyer.is_disabled else '禁用' }}
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              {% else %}
+                <tr class="table-empty-state">
+                  <td colspan="6">
+                    <i class="bi bi-inbox"></i>
+                    暂无招采员，请在上方创建
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

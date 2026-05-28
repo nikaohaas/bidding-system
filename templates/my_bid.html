@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}我的投标{% endblock %}
+{% block content %}
+<div class="fade-in-up">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <div class="mb-3">
+        <a href="{{ url_for('tenders.tender_detail', tender_id=tender.id) }}" class="back-link">
+          <i class="bi bi-arrow-left"></i> 返回招标详情
+        </a>
+      </div>
+
+      <div class="card shadow-sm mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center"
+          style="background:{% if bid.is_withdrawn %}linear-gradient(135deg,var(--gray-500),var(--gray-600)){% elif bid.is_invalid_by_admin %}linear-gradient(135deg,#ef4444,#dc2626){% else %}linear-gradient(135deg,#10b981,#059669){% endif %};color:#fff;">
+          <span><i class="bi bi-send"></i> 我的投标</span>
+          <span class="badge bg-light text-dark rounded-pill px-3">
+            {% if bid.is_withdrawn %}
+              <i class="bi bi-arrow-return-left"></i> 已撤回
+            {% elif bid.is_invalid_by_admin %}
+              <i class="bi bi-exclamation-triangle"></i> 已作废
+            {% else %}
+              <i class="bi bi-check-lg"></i> 有效
+            {% endif %}
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="d-flex align-items-center gap-2 mb-4 pb-3 border-bottom text-muted small">
+            <i class="bi bi-file-text"></i>
+            <a href="{{ url_for('tenders.tender_detail', tender_id=tender.id) }}" class="text-decoration-none fw-semibold">{{ tender.title }}</a>
+          </div>
+
+          <!-- Original submission -->
+          <div class="revision-block original mb-4">
+            <h6 class="text-success fw-semibold"><i class="bi bi-file-text"></i> 第1次投标</h6>
+            <div class="content-text mb-2">{{ bid.content }}</div>
+            <div class="text-muted small">
+              <i class="bi bi-person"></i> {{ bid.bidder.bidder_company_name if bid.bidder else '未知' }}
+              <i class="bi bi-calendar ms-2"></i> {{ bid.created_at.strftime('%Y-%m-%d %H:%M') }}
+            </div>
+          </div>
+
+          <!-- Revisions -->
+          {% for rev in revisions %}
+            <div class="revision-block mb-4">
+              <h6 class="text-warning fw-semibold"><i class="bi bi-clock-history"></i> 第{{ loop.index + 1 }}次补充</h6>
+              <div class="content-text mb-2">{{ rev.content }}</div>
+              <div class="text-muted small">
+                <i class="bi bi-person"></i> {{ rev.modifier.bidder_company_name if rev.modifier else '未知' }}
+                <i class="bi bi-calendar ms-2"></i> {{ rev.created_at.strftime('%Y-%m-%d %H:%M') }}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Attachments grouped by revision -->
+      {% set all_attachments = bid.attachments.order_by('uploaded_at').all() %}
+      {% if all_attachments %}
+        <div class="card shadow-sm mb-3">
+          <div class="card-header">
+            <i class="bi bi-paperclip text-success"></i> 附件
+          </div>
+          <div class="card-body">
+            {% set orig_atts = all_attachments|selectattr('revision_id', 'none')|list %}
+            {% if orig_atts %}
+              <div class="attachment-group-label">
+                <i class="bi bi-file-earmark text-success"></i> 首次提交附件
+                <span class="badge-count">{{ orig_atts|length }}</span>
+              </div>
+              <ul class="file-list mb-3 border rounded">
+                {% for att in orig_atts %}
+                  <li>
+                    <span class="file-name"><i class="bi bi-file-earmark text-success"></i> {{ att.original_name }}</span>
+                    {% if tender.is_opened %}
+                    <a href="{{ url_for('tenders.download_bid_attachment', file_id=att.id) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="bi bi-download"></i> 下载</a>
+                    {% else %}
+                    <span class="badge bg-secondary">开标后可下载</span>
+                    {% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+            {% for rev in revisions %}
+              {% set rev_atts = all_attachments|selectattr('revision_id', 'equalto', rev.id)|list %}
+              {% if rev_atts %}
+                <div class="attachment-group-label mt-3">
+                  <i class="bi bi-file-earmark text-warning"></i> 第{{ loop.index + 1 }}次补充附件
+                  <span class="badge-count">{{ rev_atts|length }}</span>
+                </div>
+                <ul class="file-list border rounded">
+                  {% for att in rev_atts %}
+                    <li>
+                      <span class="file-name"><i class="bi bi-file-earmark text-warning"></i> {{ att.original_name }}</span>
+                      {% if tender.is_opened %}
+                    <a href="{{ url_for('tenders.download_bid_attachment', file_id=att.id) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="bi bi-download"></i> 下载</a>
+                    {% else %}
+                    <span class="badge bg-secondary">开标后可下载</span>
+                    {% endif %}
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Actions -->
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('tenders.tender_detail', tender_id=tender.id) }}" class="btn btn-outline-secondary">
+          <i class="bi bi-arrow-left"></i> 返回
+        </a>
+        {% if tender.is_bidding_open and bid.is_effective() %}
+          <a href="{{ url_for('bids.bid_form', tender_id=tender.id) }}" class="btn btn-success">
+            <i class="bi bi-plus-lg"></i> 补充投标
+          </a>
+          <form method="POST" action="{{ url_for('bids.withdraw_bid', tender_id=tender.id) }}"
+                onsubmit="return confirm('确定撤回投标？撤回后可重新投标。')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-outline-danger">
+              <i class="bi bi-arrow-return-left"></i> 撤回投标
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

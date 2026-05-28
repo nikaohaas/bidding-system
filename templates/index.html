@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}首页 - 德盛城招标采购系统{% endblock %}
+{% block content %}
+<!-- Welcome banner -->
+{% if current_user.is_authenticated %}
+  <div class="welcome-banner fade-in-up mb-4">
+    <div class="welcome-bg-pattern"></div>
+    <div class="welcome-content">
+      <div class="welcome-text">
+        <h2><i class="bi bi-sun"></i> 你好，{{ current_user.display_name }}</h2>
+        <p class="mb-0">
+          {% if current_user.role == 'supervisor' %}
+            <span class="welcome-badge"><i class="bi bi-shield-check"></i> 招采主管</span>
+            <span class="welcome-sep">|</span>
+            管理所有招标项目和系统设置
+          {% elif current_user.role == 'buyer' %}
+            <span class="welcome-badge"><i class="bi bi-person"></i> 招采员</span>
+            <span class="welcome-sep">|</span>
+            发布和管理招标信息
+          {% elif current_user.role == 'bidder' %}
+            <span class="welcome-badge"><i class="bi bi-building"></i> {{ current_user.bidder_company_name }}</span>
+            <span class="welcome-sep">|</span>
+            参与投标，把握商机
+          {% endif %}
+        </p>
+      </div>
+      <div class="welcome-stats">
+        {% set total = tenders|length %}
+        {% set bidding_count = tenders|selectattr('is_bidding_open')|list|length %}
+        {% set opened_count = tenders|selectattr('is_opened')|list|length %}
+        <div class="stat-chip">
+          <span class="stat-num">{{ total }}</span>
+          <span class="stat-label">全部招标</span>
+        </div>
+        {% if bidding_count %}
+          <div class="stat-chip accent">
+            <span class="stat-num">{{ bidding_count }}</span>
+            <span class="stat-label">投标中</span>
+          </div>
+        {% endif %}
+        {% if opened_count %}
+          <div class="stat-chip">
+            <span class="stat-num">{{ opened_count }}</span>
+            <span class="stat-label">已开标</span>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<!-- Tools bar -->
+<div class="tools-bar fade-in-up mb-3">
+  <div class="tools-left">
+    <span class="tools-label"><i class="bi bi-funnel"></i> 项目</span>
+    <div class="filter-group btn-group btn-group-sm" role="group">
+      <a href="{{ url_for('tenders.index') }}" class="btn {{ 'active' if not current_project_id }}">全部</a>
+      {% for p in projects %}
+        <a href="{{ url_for('tenders.index', project_id=p.id) }}" class="btn {{ 'active' if current_project_id == p.id }}">{{ p.name }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="tools-right">
+    <div class="input-icon-wrap">
+      <input type="text" id="searchInput" class="form-control" placeholder="搜索标题..." oninput="filterTenders()" style="width:160px;">
+      <i class="bi bi-search"></i>
+    </div>
+    <div class="filter-group btn-group btn-group-sm" role="group">
+      <button type="button" class="btn active" onclick="filterByStatus('all', this)">全部</button>
+      <button type="button" class="btn" onclick="filterByStatus('bidding', this)">投标中</button>
+      <button type="button" class="btn" onclick="filterByStatus('qa', this)">答疑期</button>
+      <button type="button" class="btn" onclick="filterByStatus('winner', this)">已中标</button>
+      <button type="button" class="btn" onclick="filterByStatus('unopened', this)">未开标</button>
+      <button type="button" class="btn" onclick="filterByStatus('lapsed', this)">流标</button>
+    </div>
+    {% if current_user.is_authenticated and current_user.role in ('supervisor', 'buyer') %}
+      <a href="{{ url_for('tenders.tender_create') }}" class="btn btn-primary btn-sm">
+        <i class="bi bi-plus-lg"></i> 发布
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+{% if tenders %}
+  <div class="row g-4" id="tenderGrid">
+    {% for tender in tenders %}
+      {% set is_qa = tender.is_in_qa_period %}
+      {% set is_bidding = tender.is_bidding_open %}
+      {% set is_live = is_qa or is_bidding %}
+      {% set tender_status = 'winner' if tender.winner_announced else ('opened' if tender.is_opened else ('lapsed' if tender.is_lapsed() else ('bidding' if is_bidding else ('qa' if is_qa else 'unopened')))) %}
+      <div class="col-lg-6 tender-item" data-status="{{ tender_status }}" data-title="{{ tender.title.lower() }}" style="animation-delay:{{ loop.index0 * 0.06 }}s;">
+        <div class="tender-card {% if is_live %}highlight{% endif %}">
+          <div class="card-header-custom">
+            <a href="{{ url_for('tenders.tender_detail', tender_id=tender.id) }}" class="title stretched-link">
+              {{ tender.title }}
+            </a>
+            <div class="card-header-right">
+              {% if tender.project %}
+                <span class="project-tag">{{ tender.project.name }}</span>
+              {% endif %}
+              {% if tender.winner_announced %}
+                <span class="status-badge winner"><i class="bi bi-trophy-fill"></i> 已中标</span>
+              {% elif tender.is_opened %}
+                <span class="status-badge opened"><i class="bi bi-folder-open"></i> 已开标</span>
+              {% elif tender.is_lapsed() %}
+                <span class="status-badge lapsed"><i class="bi bi-x-circle"></i> 流标</span>
+              {% elif is_bidding %}
+                <span class="status-badge" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;font-size:0.85rem;padding:0.3rem 0.8rem;box-shadow:0 2px 8px rgba(245,158,11,0.25);"><i class="bi bi-hourglass-split"></i> 投标中</span>
+              {% elif is_qa %}
+                <span class="status-badge" style="background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff;font-size:0.85rem;padding:0.3rem 0.8rem;box-shadow:0 2px 8px rgba(59,130,246,0.25);"><i class="bi bi-chat-dots"></i> 答疑期</span>
+              {% endif %}
+            </div>
+          </div>
+          <div class="card-body">
+            {% if tender.winner_announced and tender.winner %}
+              <div class="winner-tag mb-2">
+                <i class="bi bi-trophy-fill"></i> 中标单位：<strong>{{ tender.winner.bidder_company_name }}</strong>
+              </div>
+            {% endif %}
+            <div class="tender-meta">
+              <span class="meta-item">
+                <i class="bi bi-calendar-event"></i>
+                开标 {{ tender.open_time.strftime('%m-%d %H:%M') }}
+              </span>
+              <span class="meta-item">
+                <i class="bi bi-chat-dots"></i>
+                答疑截止 {{ tender.qa_end_time.strftime('%m-%d %H:%M') }}
+              </span>
+              {% if current_user.is_authenticated and current_user.role in ('supervisor', 'buyer') %}
+              <span class="meta-item">
+                <i class="bi bi-people"></i>
+                <strong>{{ tender.bid_count }}</strong> 家投标
+              </span>
+              {% endif %}
+              {% if current_user.is_authenticated and current_user.role in ('supervisor', 'buyer') %}
+              <span class="meta-item meta-creator">
+                <i class="bi bi-person"></i>
+                {{ tender.creator.display_name if tender.creator else '未知' }}
+              </span>
+              {% endif %}
+            </div>
+            {% if current_user.is_authenticated and current_user.role in ('supervisor', 'buyer') and tender_bidders.get(tender.id) %}
+              <div class="bidder-tags mt-2 pt-2" style="border-top:1px solid var(--gray-100);">
+                <small class="text-muted"><i class="bi bi-building"></i> 已投标：</small>
+                {% for company in tender_bidders[tender.id] %}
+                  <span class="company-tag">{{ company }}</span>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </div>
+          <div class="card-footer">
+            <small class="text-muted">
+              <i class="bi bi-clock-history"></i> {{ tender.created_at.strftime('%m-%d %H:%M') }}
+            </small>
+            {% if tender.is_lapsed() %}
+              <small class="text-muted"><i class="bi bi-x-circle"></i> 已流标</small>
+            {% elif tender.is_opened and not tender.winner_announced %}
+              <small class="text-info"><i class="bi bi-folder-open"></i> 等待定标</small>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="empty-state">
+    <div class="empty-icon"><i class="bi bi-inbox"></i></div>
+    <p>暂无招标信息</p>
+    {% if current_user.is_authenticated and current_user.role in ('supervisor', 'buyer') %}
+      <a href="{{ url_for('tenders.tender_create') }}" class="btn btn-primary mt-3">
+        <i class="bi bi-plus-lg"></i> 发布第一条招标
+      </a>
+    {% endif %}
+  </div>
+{% endif %}
+
+<script>
+function filterTenders() {
+  var q = document.getElementById('searchInput').value.toLowerCase().trim();
+  document.querySelectorAll('.tender-item').forEach(function(item) {
+    var title = item.getAttribute('data-title');
+    item.style.display = (!q || title.includes(q)) ? '' : 'none';
+  });
+}
+
+function filterByStatus(status, btn) {
+  document.querySelectorAll('.filter-group .btn').forEach(function(b) { b.classList.remove('active'); });
+  btn.classList.add('active');
+  document.querySelectorAll('.tender-item').forEach(function(item) {
+    item.style.display = (status === 'all' || item.getAttribute('data-status') === status) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

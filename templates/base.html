@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}德盛城招标采购系统{% endblock %}</title>
+  <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark fixed-top">
+    <div class="container">
+      <a class="navbar-brand" href="{{ url_for('tenders.index') }}">
+        <i class="bi bi-file-text"></i> <span>德盛城招标采购系统</span>
+      </a>
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item">
+            <a class="nav-link" href="{{ url_for('tenders.index') }}"><i class="bi bi-house-door"></i> 首页</a>
+          </li>
+          {% if current_user.is_authenticated %}
+            {% if current_user.role in ('supervisor', 'buyer') %}
+              <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('tenders.tender_create') }}"><i class="bi bi-plus-circle"></i> 发布招标</a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('admin.admin_projects') }}"><i class="bi bi-folder"></i> 项目管理</a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('admin.admin_bidders_pending') }}"><i class="bi bi-person-check"></i> 注册审核</a>
+              </li>
+            {% endif %}
+            {% if current_user.role == 'supervisor' %}
+              <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
+                  <i class="bi bi-gear"></i> 管理
+                </a>
+                <ul class="dropdown-menu">
+                  <li><a class="dropdown-item" href="{{ url_for('admin.admin_projects') }}"><i class="bi bi-folder text-primary"></i> 项目管理</a></li>
+                  <li><a class="dropdown-item" href="{{ url_for('admin.admin_users') }}"><i class="bi bi-people text-primary"></i> 招采员管理</a></li>
+                  <li><a class="dropdown-item" href="{{ url_for('admin.admin_bidders') }}"><i class="bi bi-building text-warning"></i> 投标单位管理</a></li>
+                  <li><hr class="dropdown-divider"></li>
+                  <li><a class="dropdown-item" href="{{ url_for('admin.admin_settings') }}"><i class="bi bi-gear text-secondary"></i> 系统设置</a></li>
+                </ul>
+              </li>
+            {% endif %}
+          {% endif %}
+        </ul>
+        <ul class="navbar-nav">
+          {% if current_user.is_authenticated %}
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
+                <i class="bi bi-person-circle"></i>
+                <span class="d-none d-md-inline">{{ current_user.display_name }}</span>
+                <span class="badge rounded-pill bg-light text-dark ms-1">{{ current_user.role_display }}</span>
+              </a>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="{{ url_for('auth.change_password') }}"><i class="bi bi-key"></i> {{ '修改个人信息' if current_user.role == 'bidder' else '个人设置' }}</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}"><i class="bi bi-box-arrow-right"></i> 退出登录</a></li>
+              </ul>
+            </li>
+          {% else %}
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('auth.login') }}"><i class="bi bi-box-arrow-in-right"></i> 登录</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('auth.register') }}"><i class="bi bi-person-plus"></i> 投标单位注册</a>
+            </li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Flash messages -->
+  {% block flash_messages %}
+  <div class="container mt-3">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ 'danger' if category == 'danger' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' }} alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-{{ 'exclamation-circle' if category == 'danger' else 'check-circle' if category == 'success' else 'exclamation-triangle' if category == 'warning' else 'info-circle' }}"></i>
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+  </div>
+  {% endblock %}
+
+  <!-- Main content -->
+  <div class="container mt-3 mb-5">
+    {% block content %}{% endblock %}
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container text-center">
+      德盛城招标采购系统 v1.0 &middot; 保留所有权利
+    </div>
+  </footer>
+
+  <script src="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}投标单位管理{% endblock %}
+{% block content %}
+<div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-2 fade-in-up">
+  <div>
+    <h2><i class="bi bi-building text-primary"></i> 投标单位管理</h2>
+    <p class="subtitle">查看和管理所有投标单位</p>
+  </div>
+  <div class="filter-group btn-group btn-group-sm" role="group">
+    <a href="?status=all" class="btn {{ 'active' if status_filter == 'all' }}">全部</a>
+    <a href="?status=active" class="btn {{ 'active' if status_filter == 'active' }}">正常</a>
+    <a href="?status=disabled" class="btn {{ 'active' if status_filter == 'disabled' }}">已禁用</a>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-header">
+    <i class="bi bi-building text-primary"></i> 投标单位列表
+    <span class="badge bg-secondary rounded-pill ms-2">{{ bidders|length }}</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive-custom">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>编号</th>
+            <th>公司名称</th>
+            <th>联系人</th>
+            <th>电话</th>
+            <th>注册时间</th>
+            <th>状态</th>
+            <th class="text-center" style="width:100px;">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for bidder in bidders %}
+            <tr>
+              <td><code class="small">{{ bidder.bidder_code or '-' }}</code></td>
+              <td class="fw-semibold">{{ bidder.bidder_company_name }}</td>
+              <td>{{ bidder.contact_person }}</td>
+              <td>{{ bidder.phone }}</td>
+              <td>{{ bidder.created_at.strftime('%Y-%m-%d') }}</td>
+              <td>
+                {% if bidder.is_disabled %}
+                  <span class="badge bg-danger rounded-pill"><i class="bi bi-slash-circle"></i> 已禁用</span>
+                  {% if bidder.disabled_reason %}
+                    <br><small class="text-danger" style="font-size:0.75rem;"><i class="bi bi-chat"></i> {{ bidder.disabled_reason }}</small>
+                  {% endif %}
+                {% elif bidder.reg_status == 'approved' %}
+                  <span class="badge bg-success rounded-pill"><i class="bi bi-check-circle"></i> 正常</span>
+                {% elif bidder.reg_status == 'pending' %}
+                  <span class="badge bg-warning text-dark rounded-pill"><i class="bi bi-clock"></i> 待审核</span>
+                {% else %}
+                  <span class="badge bg-secondary rounded-pill"><i class="bi bi-x-circle"></i> 已拒绝</span>
+                {% endif %}
+              </td>
+              <td class="text-center">
+                {% if bidder.reg_status == 'approved' %}
+                  {% if bidder.is_disabled %}
+                    <form method="POST" action="{{ url_for('admin.admin_bidders_enable', user_id=bidder.id) }}" style="display:inline">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <button type="submit" class="btn btn-sm btn-success">
+                        <i class="bi bi-unlock"></i> 启用
+                      </button>
+                    </form>
+                  {% else %}
+                    <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal"
+                            data-bs-target="#disableModal{{ bidder.id }}">
+                      <i class="bi bi-lock"></i> 禁用
+                    </button>
+                  {% endif %}
+                {% endif %}
+              </td>
+            </tr>
+
+            <!-- Disable Modal -->
+            {% if not bidder.is_disabled and bidder.reg_status == 'approved' %}
+              <div class="modal fade" id="disableModal{{ bidder.id }}" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered">
+                  <div class="modal-content">
+                    <form method="POST" action="{{ url_for('admin.admin_bidders_disable', user_id=bidder.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <div class="modal-header">
+                        <h5 class="modal-title"><i class="bi bi-exclamation-triangle text-warning"></i> 禁用投标单位</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                      </div>
+                      <div class="modal-body">
+                        <p>确定要禁用 <strong>{{ bidder.bidder_company_name }}</strong> 吗？</p>
+                        <div class="mb-3">
+                          <label class="form-label">禁用原因（可选）</label>
+                          <textarea name="disabled_reason" class="form-control" rows="2" placeholder="输入禁用原因..."></textarea>
+                        </div>
+                        <div class="alert alert-warning d-flex align-items-center gap-2 py-2 mb-0">
+                          <i class="bi bi-info-circle"></i>
+                          <small>该单位未开标的投标将自动作废，且无法登录系统。</small>
+                        </div>
+                      </div>
+                      <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="submit" class="btn btn-warning"><i class="bi bi-lock"></i> 确认禁用</button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            {% endif %}
+
+          {% else %}
+            <tr class="table-empty-state">
+              <td colspan="7">
+                <i class="bi bi-inbox"></i>
+                暂无投标单位
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

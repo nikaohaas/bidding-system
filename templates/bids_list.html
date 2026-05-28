@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}投标列表 - {{ tender.title }}{% endblock %}
+{% block content %}
+<div class="fade-in-up">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <a href="{{ url_for('tenders.tender_detail', tender_id=tender.id) }}" class="back-link">
+        <i class="bi bi-arrow-left"></i> 返回招标详情
+      </a>
+      <h3 class="mt-2 section-title">{{ tender.title }}</h3>
+      <p class="subtitle mb-0"><i class="bi bi-list-ul text-primary"></i> 投标列表</p>
+    </div>
+    <div>
+      {% if tender.is_opened %}
+        <span class="status-badge opened"><i class="bi bi-folder-open"></i> 已开标</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if bids %}
+    {% for bid in bids %}
+      {% set bid_revisions = revisions_by_bid.get(bid.id, []) %}
+      <div class="bid-item {% if tender.winner_id == bid.bidder_id %}is-winner{% endif %}">
+        <div class="bid-header">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <strong>{{ bid.bidder.bidder_company_name }}</strong>
+            <span class="badge bg-secondary rounded-pill" style="font-size:0.75rem;">{{ bid.bidder.bidder_code }}</span>
+            {% if tender.winner_id == bid.bidder_id %}
+              <span class="badge bg-success rounded-pill"><i class="bi bi-trophy-fill"></i> 中标单位</span>
+            {% endif %}
+          </div>
+          <small class="text-muted">
+            <i class="bi bi-clock"></i> 首次投标：{{ bid.created_at.strftime('%m-%d %H:%M') }}
+            {% if bid_revisions %}
+              | <i class="bi bi-clock-history"></i> 最后修改：{{ bid_revisions[-1].created_at.strftime('%m-%d %H:%M') }}
+            {% endif %}
+          </small>
+        </div>
+        <div class="bid-body">
+          <!-- Original content -->
+          <div class="revision-block original mb-3">
+            <strong class="small text-success">第1次投标</strong>
+            <div class="content-text mt-1">{{ bid.content }}</div>
+            <div class="text-muted small mt-1">{{ bid.bidder.bidder_company_name }} 发布于 {{ bid.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+          </div>
+
+          <!-- Revisions -->
+          {% for rev in bid_revisions %}
+            <div class="revision-block mb-3">
+              <strong class="small text-warning">第{{ loop.index + 1 }}次补充</strong>
+              <div class="content-text mt-1">{{ rev.content }}</div>
+              <div class="text-muted small mt-1">{{ rev.modifier.bidder_company_name if rev.modifier else '未知' }} 修改于 {{ rev.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+            </div>
+          {% endfor %}
+
+          {% set all_atts = bid.attachments.order_by('uploaded_at').all() %}
+          {% if all_atts %}
+            <div class="mt-3 pt-3" style="border-top:1px dashed var(--gray-200);">
+              <small class="text-muted fw-semibold"><i class="bi bi-paperclip"></i> 附件</small>
+              {% set orig_atts = all_atts|selectattr('revision_id', 'none')|list %}
+              {% if orig_atts %}
+                <div class="attachment-group-label mt-2">
+                  <i class="bi bi-file-earmark text-success"></i> 首次提交附件
+                  <span class="badge-count">{{ orig_atts|length }}</span>
+                </div>
+                <ul class="file-list border rounded mt-1 mb-2">
+                  {% for att in orig_atts %}
+                    <li>
+                      <span class="file-name"><i class="bi bi-file-earmark text-info"></i> {{ att.original_name }}</span>
+                      <a href="{{ url_for('tenders.download_bid_attachment', file_id=att.id) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="bi bi-download"></i> 下载</a>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+              {% for rev in bid_revisions %}
+                {% set rev_atts = all_atts|selectattr('revision_id', 'equalto', rev.id)|list %}
+                {% if rev_atts %}
+                  <div class="attachment-group-label mt-2">
+                    <i class="bi bi-file-earmark text-warning"></i> 第{{ loop.index + 1 }}次补充附件
+                    <span class="badge-count">{{ rev_atts|length }}</span>
+                  </div>
+                  <ul class="file-list border rounded mt-1 mb-2">
+                    {% for att in rev_atts %}
+                      <li>
+                        <span class="file-name"><i class="bi bi-file-earmark text-warning"></i> {{ att.original_name }}</span>
+                        <a href="{{ url_for('tenders.download_bid_attachment', file_id=att.id) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="bi bi-download"></i> 下载</a>
+                      </li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+              {% endfor %}
+            </div>
+          {% endif %}
+
+          {% if tender.is_opened and not tender.winner_announced %}
+            <div class="mt-3 pt-3" style="border-top:1px dashed var(--gray-200);">
+              {% if tender.winner_id == bid.bidder_id %}
+                <span class="text-success fw-semibold"><i class="bi bi-check-circle-fill"></i> 当前中标单位</span>
+              {% else %}
+                <form method="POST" action="{{ url_for('tenders.set_winner', tender_id=tender.id, bidder_id=bid.bidder_id) }}" style="display:inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="btn btn-outline-success btn-sm">
+                    <i class="bi bi-trophy"></i> 设为中标
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+
+    <!-- Announce winner button -->
+    {% if tender.is_opened and not tender.winner_announced and tender.winner_id %}
+      <div class="text-center mt-4 mb-3">
+        <div class="card shadow-sm p-4" style="background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1px solid var(--gold);">
+          <form method="POST" action="{{ url_for('tenders.announce_winner', tender_id=tender.id) }}"
+                onsubmit="return confirm('确定公布中标结果？公布后不可修改！')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-success btn-lg px-5">
+              <i class="bi bi-megaphone"></i> 公布中标结果
+            </button>
+          </form>
+          <p class="text-muted small mt-2 mb-0"><i class="bi bi-info-circle"></i> 公布后所有用户可见，且不可修改</p>
+        </div>
+      </div>
+    {% endif %}
+
+  {% else %}
+    <div class="empty-state">
+      <i class="bi bi-inbox text-muted"></i>
+      <p>暂无有效投标</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

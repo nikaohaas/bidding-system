@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}注册审核{% endblock %}
+{% block content %}
+<div class="page-header fade-in-up">
+  <h2><i class="bi bi-person-check text-primary"></i> 注册审核</h2>
+  <p class="subtitle">审核投标单位的注册申请</p>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-clock-history text-warning"></i> 待审核列表</span>
+    {% if pending_list %}
+      <span class="badge bg-warning text-dark rounded-pill">{{ pending_list|length }} 条待审核</span>
+    {% endif %}
+  </div>
+  <div class="card-body p-0">
+    {% if pending_list %}
+      <div class="table-responsive-custom">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th>公司名称</th>
+              <th>信用代码</th>
+              <th>联系人</th>
+              <th>电话</th>
+              <th>邮箱</th>
+              <th>注册时间</th>
+              <th class="text-center" style="width:160px;">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for bidder in pending_list %}
+              <tr>
+                <td class="fw-semibold">{{ bidder.bidder_company_name }}</td>
+                <td><code>{{ bidder.bidder_code }}</code></td>
+                <td>{{ bidder.contact_person }}</td>
+                <td>{{ bidder.phone }}</td>
+                <td>{{ bidder.email }}</td>
+                <td>{{ bidder.created_at.strftime('%m-%d %H:%M') }}</td>
+                <td class="text-center">
+                  <div class="d-flex gap-1 justify-content-center">
+                    <form method="POST" action="{{ url_for('admin.admin_bidders_approve', user_id=bidder.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <button type="submit" class="btn btn-sm btn-success">
+                        <i class="bi bi-check-lg"></i> 通过
+                      </button>
+                    </form>
+                    <form method="POST" action="{{ url_for('admin.admin_bidders_reject', user_id=bidder.id) }}"
+                          onsubmit="return confirm('确认拒绝该注册申请？')">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <button type="submit" class="btn btn-sm btn-outline-danger">
+                        <i class="bi bi-x-lg"></i> 拒绝
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <i class="bi bi-check2-all text-success"></i>
+        <p>暂无待审核的投标单位</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

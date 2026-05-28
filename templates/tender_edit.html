@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}修改招标{% endblock %}
+{% block content %}
+<div class="page-header fade-in-up">
+  <h2><i class="bi bi-pencil-square text-primary"></i> 修改招标</h2>
+  <p class="subtitle">编辑招标信息</p>
+</div>
+
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <div class="card shadow-sm">
+      <div class="card-header" style="background:linear-gradient(135deg,var(--gold),var(--gold-dark));color:#fff;">
+        <i class="bi bi-file-earmark-text"></i> 招标信息
+      </div>
+      <div class="card-body">
+        <form method="POST" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+          <div class="mb-4">
+            <h6 class="text-muted mb-3" style="font-weight:600;"><i class="bi bi-info-circle"></i> 基本信息</h6>
+            <div class="row g-3">
+              <div class="col-12">
+                <label class="form-label"><i class="bi bi-fonts text-primary"></i> 招标标题 <span class="text-danger">*</span></label>
+                <input type="text" name="title" class="form-control" value="{{ tender.title }}" required maxlength="200">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label"><i class="bi bi-folder text-primary"></i> 所属项目</label>
+                <select name="project_id" class="form-select">
+                  <option value="">— 不选择项目 —</option>
+                  {% for p in projects %}
+                    <option value="{{ p.id }}" {% if tender.project_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label"><i class="bi bi-text-paragraph text-primary"></i> 招标正文 <span class="text-danger">*</span></label>
+                <textarea name="content" class="form-control" rows="12" required>{{ tender.content }}</textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <h6 class="text-muted mb-3" style="font-weight:600;"><i class="bi bi-calendar-event"></i> 时间设置</h6>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label"><i class="bi bi-chat-dots text-primary"></i> 答疑结束时间 <span class="text-danger">*</span></label>
+                <div class="row g-2">
+                  <div class="col-md-8">
+                    <input type="date" name="qa_date" class="form-control" value="{{ tender.qa_end_time.strftime('%Y-%m-%d') }}" required>
+                  </div>
+                  <div class="col-md-4">
+                    <input type="time" name="qa_time" class="form-control" value="{{ tender.qa_end_time.strftime('%H:%M') }}" required>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label"><i class="bi bi-calendar-event text-primary"></i> 开标时间 <span class="text-danger">*</span></label>
+                <div class="row g-2">
+                  <div class="col-md-8">
+                    <input type="date" name="open_date" class="form-control" value="{{ tender.open_time.strftime('%Y-%m-%d') }}" required>
+                  </div>
+                  <div class="col-md-4">
+                    <input type="time" name="open_time" class="form-control" value="{{ tender.open_time.strftime('%H:%M') }}" required>
+                  </div>
+                </div>
+                <div class="form-text">开标时间不得早于答疑结束时间</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <h6 class="text-muted mb-3" style="font-weight:600;"><i class="bi bi-building"></i> 投标单位选择</h6>
+            <div class="border rounded p-3" style="max-height:220px;overflow-y:auto;background:var(--gray-50);">
+              <div class="form-check mb-2 pb-2" style="border-bottom:1px solid var(--gray-200);">
+                <input class="form-check-input" type="checkbox" name="public_bidding" id="publicBidding" onchange="togglePublicBidding()"
+                  {% if is_public %}checked{% endif %}>
+                <label class="form-check-label fw-semibold text-primary" for="publicBidding">
+                  <i class="bi bi-globe"></i> 公开招标（所有审核通过的投标单位均可投标）
+                </label>
+              </div>
+              {% if approved_bidders %}
+                {% for bidder in approved_bidders %}
+                  <div class="form-check bidder-check py-1">
+                    <input class="form-check-input" type="checkbox" name="allowed_bidders" value="{{ bidder.id }}" id="bidder{{ bidder.id }}"
+                      {% if bidder.id in selected_ids %}checked{% endif %}
+                      {% if is_public %}disabled{% endif %}>
+                    <label class="form-check-label" for="bidder{{ bidder.id }}">
+                      {{ bidder.bidder_company_name }}
+                      <span class="text-muted small">（{{ bidder.bidder_code or '未编号' }}）</span>
+                    </label>
+                  </div>
+                {% endfor %}
+              {% else %}
+                <p class="text-muted mb-0 small py-2"><i class="bi bi-inbox"></i> 暂无已审核通过的投标单位</p>
+              {% endif %}
+            </div>
+            <div class="form-text">选择允许参与本次招标的投标单位，或勾选公开招标让所有单位均可投标</div>
+          </div>
+
+          <!-- Existing attachments -->
+          <div class="mb-3">
+            <h6 class="text-muted mb-3" style="font-weight:600;"><i class="bi bi-paperclip"></i> 附件管理</h6>
+            <label class="form-label">现有附件</label>
+            <ul class="file-list border rounded mb-3">
+              {% for att in tender.attachments %}
+                <li>
+                  <span class="file-name"><i class="bi bi-file-earmark text-primary"></i> {{ att.original_name }}</span>
+                  <a href="{{ url_for('tenders.download_tender_attachment', file_id=att.id) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="bi bi-download"></i> 下载</a>
+                </li>
+              {% else %}
+                <li class="text-muted"><i class="bi bi-inbox"></i> 暂无附件</li>
+              {% endfor %}
+            </ul>
+            <label class="form-label">添加新附件（可选）</label>
+            <input type="file" name="attachments" class="form-control" multiple
+                   accept=".pdf,.doc,.docx,.zip,.rar,.jpg,.png,.xls,.xlsx">
+            <div class="form-text">新增附件不会替换现有附件</div>
+          </div>
+
+          <!-- Submit -->
+          <div class="d-flex gap-2 mt-4 pt-3" style="border-top:1px solid var(--gray-100);">
+            <button type="submit" class="btn btn-primary btn-lg" onclick="return validateForm()">
+              <i class="bi bi-check-lg"></i> 保存修改
+            </button>
+            <a href="{{ url_for('tenders.tender_detail', tender_id=tender.id) }}" class="btn btn-outline-secondary btn-lg">
+              <i class="bi bi-x-lg"></i> 取消
+            </a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function togglePublicBidding() {
+  var isPublic = document.getElementById('publicBidding').checked;
+  document.querySelectorAll('.bidder-check input[type="checkbox"]').forEach(function(cb) {
+    cb.disabled = isPublic;
+  });
+}
+
+document.addEventListener('DOMContentLoaded', togglePublicBidding);
+
+function validateForm() {
+  var isPublic = document.getElementById('publicBidding').checked;
+  if (isPublic) return true;
+  var checked = document.querySelectorAll('input[name="allowed_bidders"]:checked');
+  if (checked.length === 0) {
+    alert('请至少选择一个可投标单位，或勾选公开招标');
+    return false;
+  }
+  return true;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}项目管理{% endblock %}
+{% block content %}
+<div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-2 fade-in-up">
+  <div>
+    <h2><i class="bi bi-folder text-primary"></i> 项目管理</h2>
+    <p class="subtitle">创建和管理项目</p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Create form -->
+  <div class="col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-header" style="background:linear-gradient(135deg,var(--gold),var(--gold-dark));color:#fff;">
+        <i class="bi bi-plus-circle"></i> 创建新项目
+      </div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('admin.admin_projects_create') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="mb-3">
+            <label class="form-label">项目名称 <span class="text-danger">*</span></label>
+            <input type="text" name="name" class="form-control" placeholder="例如：紫荆项目" required maxlength="200">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">项目描述（可选）</label>
+            <textarea name="description" class="form-control" rows="3" placeholder="项目简要描述..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-plus-lg"></i> 创建项目
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Project list -->
+  <div class="col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-header">
+        <i class="bi bi-list text-primary"></i> 项目列表
+        <span class="badge bg-secondary rounded-pill ms-2">{{ projects|length }}</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive-custom">
+          <table class="table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>项目名称</th>
+                <th>描述</th>
+                <th>招标数</th>
+                <th>创建时间</th>
+                <th>状态</th>
+                <th class="text-center" style="width:160px;">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for project in projects %}
+                <tr>
+                  <td class="fw-semibold">{{ project.name }}</td>
+                  <td class="text-muted small" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ project.description or '-' }}</td>
+                  <td><span class="badge bg-info rounded-pill">{{ project.tenders.count() }}</span></td>
+                  <td class="small">{{ project.created_at.strftime('%Y-%m-%d') }}</td>
+                  <td>
+                    {% if project.is_active %}
+                      <span class="badge bg-success rounded-pill"><i class="bi bi-check-circle"></i> 启用</span>
+                    {% else %}
+                      <span class="badge bg-secondary rounded-pill"><i class="bi bi-slash-circle"></i> 停用</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-center">
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                            data-bs-target="#editModal{{ project.id }}">
+                      <i class="bi bi-pencil"></i> 编辑
+                    </button>
+                    <form method="POST" action="{{ url_for('admin.admin_projects_toggle', project_id=project.id) }}" style="display:inline">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <button type="submit" class="btn btn-sm btn-{{ 'secondary' if project.is_active else 'success' }}"
+                              onclick="return confirm('确认{{ '停用' if project.is_active else '启用' }}项目 "{{ project.name }}"？')">
+                        <i class="bi bi-{{ 'pause' if project.is_active else 'play' }}"></i>
+                        {{ '停用' if project.is_active else '启用' }}
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+
+                <!-- Edit Modal -->
+                <div class="modal fade" id="editModal{{ project.id }}" tabindex="-1">
+                  <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                      <form method="POST" action="{{ url_for('admin.admin_projects_edit', project_id=project.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <div class="modal-header">
+                          <h5 class="modal-title"><i class="bi bi-pencil text-primary"></i> 编辑项目</h5>
+                          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                          <div class="mb-3">
+                            <label class="form-label">项目名称 <span class="text-danger">*</span></label>
+                            <input type="text" name="name" class="form-control" value="{{ project.name }}" required>
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">项目描述</label>
+                            <textarea name="description" class="form-control" rows="3">{{ project.description }}</textarea>
+                          </div>
+                        </div>
+                        <div class="modal-footer">
+                          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                          <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> 保存</button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              {% else %}
+                <tr class="table-empty-state">
+                  <td colspan="6">
+                    <i class="bi bi-folder"></i>
+                    暂无项目，请在左侧创建
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

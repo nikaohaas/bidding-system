@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}投标 - {{ tender.title }}{% endblock %}
+{% block content %}
+<div class="fade-in-up">
+  <div class="mb-3">
+    <a href="{{ url_for('tenders.tender_detail', tender_id=tender.id) }}" class="back-link">
+      <i class="bi bi-arrow-left"></i> 返回招标详情
+    </a>
+  </div>
+
+  <div class="row justify-content-center">
+    <div class="col-lg-9">
+      <div class="card shadow-sm mb-3">
+        <div class="card-header" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;">
+          <i class="bi bi-send"></i>
+          {% if existing_bid %}补充投标{% else %}提交投标{% endif %}
+          <span class="ms-2 small opacity-75">— {{ tender.title }}</span>
+        </div>
+        <div class="card-body">
+          <!-- Security notice -->
+          <div class="alert alert-danger d-flex align-items-start gap-3 mb-4" role="alert" style="border-left:4px solid var(--danger);">
+            <i class="bi bi-shield-lock-fill fs-4 mt-1 flex-shrink-0"></i>
+            <div>
+              <strong class="d-block mb-1" style="font-size:1rem;">投标文件保密提示</strong>
+              <span style="font-size:0.95rem;">您的投标附件将加密隐藏，开标前，任何人无权下载或查看。</span>
+            </div>
+          </div>
+
+          <form method="POST" enctype="multipart/form-data" onsubmit="return validateBid()">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            {% if existing_bid %}
+              <!-- History section -->
+              <div class="mb-4">
+                <h6 class="text-muted mb-3" style="font-weight:600;"><i class="bi bi-clock-history"></i> 投标历史</h6>
+
+                <!-- Original submission -->
+                <div class="revision-block original mb-3">
+                  <label class="form-label text-success"><i class="bi bi-file-text"></i> 第1次投标</label>
+                  <div class="border rounded p-3" style="background:var(--gray-50);white-space:pre-wrap;">{{ existing_bid.content }}</div>
+                  <div class="text-muted small mt-1">
+                    <i class="bi bi-person"></i> {{ existing_bid.bidder.bidder_company_name if existing_bid.bidder else '未知' }}
+                    <i class="bi bi-calendar ms-2"></i> {{ existing_bid.created_at.strftime('%Y-%m-%d %H:%M') }}
+                  </div>
+                </div>
+
+                <!-- Revisions -->
+                {% for rev in revisions %}
+                  <div class="revision-block mb-3">
+                    <label class="form-label text-warning"><i class="bi bi-clock-history"></i> 第{{ loop.index + 1 }}次补充</label>
+                    <div class="border rounded p-3" style="background:var(--gray-50);white-space:pre-wrap;">{{ rev.content }}</div>
+                    <div class="text-muted small mt-1">
+                      <i class="bi bi-person"></i> {{ rev.modifier.bidder_company_name if rev.modifier else '未知' }}
+                      <i class="bi bi-calendar ms-2"></i> {{ rev.created_at.strftime('%Y-%m-%d %H:%M') }}
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
+
+              <!-- New supplement -->
+              <div class="mb-4 pt-3" style="border-top:2px solid var(--gray-100);">
+                <h6 class="text-success mb-3" style="font-weight:600;"><i class="bi bi-plus-circle"></i> 本次补充</h6>
+                <label class="form-label">补充内容</label>
+                <textarea name="supplement_content" class="form-control" rows="6" placeholder="如需补充内容请在此填写..."></textarea>
+              </div>
+            {% else %}
+              <div class="mb-4">
+                <h6 class="text-success mb-3" style="font-weight:600;"><i class="bi bi-file-text"></i> 投标内容</h6>
+                <label class="form-label">投标说明 <span class="text-danger">*</span></label>
+                <textarea name="supplement_content" class="form-control" rows="10" required
+                          placeholder="请在此填写投标说明..."></textarea>
+              </div>
+            {% endif %}
+
+            <!-- Attachments -->
+            <div class="mb-4">
+              <h6 class="text-muted mb-3" style="font-weight:600;"><i class="bi bi-paperclip"></i> 附件</h6>
+              <label class="form-label">
+                {% if existing_bid %}新增附件（可选）{% else %}上传附件（可选）{% endif %}
+              </label>
+              <input type="file" name="attachments" class="form-control" multiple
+                     accept=".pdf,.doc,.docx,.zip,.rar,.jpg,.png,.xls,.xlsx">
+              <div class="form-text">支持多文件，格式：pdf, doc, docx, zip, rar, jpg, png, xls, xlsx。单个文件不超过20MB。</div>
+            </div>
+
+            {% if existing_bid and existing_bid.attachments.count() > 0 %}
+              <div class="mb-4">
+                <label class="form-label">已提交的附件</label>
+                <ul class="file-list border rounded">
+                  {% for att in existing_bid.attachments %}
+                    <li>
+                      <span class="file-name"><i class="bi bi-file-earmark text-success"></i> {{ att.original_name }}</span>
+                    </li>
+                  {% endfor %}
+                </ul>
+                <div class="form-text text-muted">原有附件保留不变，新上传附件将单独记录</div>
+              </div>
+            {% endif %}
+
+            <!-- Submit -->
+            <div class="d-flex gap-2 mt-4 pt-3" style="border-top:1px solid var(--gray-100);">
+              <button type="submit" class="btn btn-success btn-lg">
+                <i class="bi bi-{{ 'check-lg' if existing_bid else 'send' }}"></i>
+                {% if existing_bid %}确认补充{% else %}提交投标{% endif %}
+              </button>
+              <a href="{{ url_for('tenders.tender_detail', tender_id=tender.id) }}" class="btn btn-outline-secondary btn-lg">
+                <i class="bi bi-x-lg"></i> 取消
+              </a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function validateBid() {
+  {% if not existing_bid %}
+    var content = document.querySelector('textarea[name="supplement_content"]').value.trim();
+    if (!content) { alert('请填写投标说明'); return false; }
+  {% endif %}
+  return true;
+}
+</script>
+{% endblock %}
